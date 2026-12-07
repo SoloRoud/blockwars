@@ -1,0 +1,60 @@
+name: Publish BLOCK WARS to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - BLOCK-WARS.zip
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract BLOCK WARS ZIP
+        run: |
+          test -f BLOCK-WARS.zip || {
+            echo "No se encuentra BLOCK-WARS.zip en la raíz del repositorio."
+            exit 1
+          }
+          mkdir -p unpacked public
+          unzip -q BLOCK-WARS.zip -d unpacked
+          test -f unpacked/block-wars/index.html || {
+            echo "El ZIP no contiene block-wars/index.html."
+            exit 1
+          }
+          cp -a unpacked/block-wars/. public/
+          touch public/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
